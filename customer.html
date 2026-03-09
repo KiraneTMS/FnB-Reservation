@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reservasi Premium - Customer</title>
+    <style>
+        :root { --primary: #27ae60; --secondary: #2c3e50; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; display: flex; justify-content: center; padding: 20px; }
+        .main-wrapper { display: flex; gap: 20px; max-width: 1000px; width: 100%; flex-wrap: wrap; }
+        .booking-card { background: white; flex: 1; min-width: 350px; padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        .stepper { display: flex; justify-content: space-between; margin-bottom: 30px; }
+        .step-pill { flex: 1; height: 4px; background: #eee; margin: 0 5px; border-radius: 2px; }
+        .step-pill.active { background: var(--primary); }
+        .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0; }
+        .seat { aspect-ratio: 1; border: 2px solid #ddd; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border-radius: 8px; font-weight: bold; position: relative; font-size: 14px; background: white; }
+        .seat span { font-size: 10px; color: var(--primary); margin-top: 2px; text-decoration: underline; }
+        .seat.selected { background: var(--primary); color: white; border-color: var(--primary); }
+        .seat.selected span { color: white; }
+        .seat.booked { background: #eee; color: #bbb; cursor: not-allowed; border: none; }
+        .menu-list { display: flex; flex-direction: column; gap: 10px; margin: 20px 0; }
+        .menu-item { border: 1px solid #eee; padding: 15px; border-radius: 10px; }
+        .size-selector { display: flex; gap: 10px; margin-top: 10px; }
+        .size-btn { padding: 5px 12px; border: 1px solid #ddd; border-radius: 20px; font-size: 12px; cursor: pointer; background: white; }
+        .size-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .summary-card { width: 320px; background: var(--secondary); color: white; padding: 25px; border-radius: 16px; height: fit-content; position: sticky; top: 20px; }
+        .summary-item { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 14px; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 20px; border-radius: 12px; max-width: 400px; width: 90%; text-align: center; }
+        .modal-content img { width: 100%; border-radius: 8px; margin-bottom: 15px; }
+        .hidden { display: none; }
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #eee; border-radius: 8px; box-sizing: border-box; }
+        button { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .back-link { display: block; text-align: center; margin-top: 15px; color: #7f8c8d; text-decoration: none; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="main-wrapper">
+    <div class="booking-card">
+        <div class="stepper">
+            <div class="step-pill active"></div><div class="step-pill"></div><div class="step-pill"></div><div class="step-pill"></div>
+        </div>
+
+        <div id="step1">
+            <h2>📅 Pilih Meja</h2>
+            <input type="date" id="res-date" onchange="initSeats()">
+            <div class="grid" id="seat-grid"></div>
+            <button onclick="goStep(2)">Lanjut ke Data Diri</button>
+        </div>
+
+        <div id="step2" class="hidden">
+            <h2>👤 Data Pemesan</h2>
+            <input type="text" id="res-name" placeholder="Nama Lengkap" oninput="updateSummary()">
+            <input type="tel" id="res-hp" placeholder="WhatsApp" oninput="updateSummary()">
+            <label>Jumlah Tamu (Pax):</label>
+            <input type="number" id="res-pax" value="2" min="1" oninput="updateSummary()">
+            <button onclick="goStep(3)">Pilih Menu</button>
+            <a href="#" class="back-link" onclick="goStep(1)">Kembali</a>
+        </div>
+
+        <div id="step3" class="hidden">
+            <h2>🍴 Menu Special</h2>
+            <div class="menu-list" id="menu-container"></div>
+            <button onclick="goStep(4)">Ke Pembayaran</button>
+            <a href="#" class="back-link" onclick="goStep(2)">Kembali</a>
+        </div>
+
+        <div id="step4" class="hidden">
+            <h2>💳 Pembayaran</h2>
+            <select id="res-pay" onchange="updateSummary()">
+                <option value="DP">DP Saja (Rp 50.000)</option>
+                <option value="Lunas">Bayar Lunas (Total)</option>
+            </select>
+            <button onclick="submitBooking()">Pesan Sekarang</button>
+            <a href="#" class="back-link" onclick="goStep(3)">Kembali</a>
+        </div>
+
+        <div id="step-final" class="hidden" style="text-align:center">
+            <h2>✅ Berhasil!</h2>
+            <p>Data Anda telah tersimpan secara online.</p>
+            <button onclick="location.reload()">Selesai</button>
+        </div>
+    </div>
+
+    <div class="summary-card">
+        <h3>Ringkasan</h3>
+        <div class="summary-item"><span>Tanggal:</span><span id="s-date">-</span></div>
+        <div class="summary-item"><span>Meja:</span><span id="s-meja">-</span></div>
+        <div class="summary-item"><span>Nama:</span><span id="s-name">-</span></div>
+        <div class="summary-item"><span>Pax:</span><span id="s-pax">-</span></div>
+        <div id="s-menu" style="font-size:12px; color:#aaa; margin-top:10px;"></div>
+        <div style="border-top:1px dashed #555; margin-top:15px; padding-top:15px;">
+            <div class="summary-item"><strong>Total:</strong><strong id="s-total">Rp 0</strong></div>
+        </div>
+    </div>
+</div>
+
+<div id="seatModal" class="modal">
+    <div class="modal-content">
+        <h3 id="modal-title">Meja X</h3>
+        <img id="modal-img" src="" alt="View Seat">
+        <button onclick="closeModal()">Tutup</button>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyANeXWThqS0gP3ltWTnsryuqWfAvgoissw",
+        authDomain: "fnb-reservation.firebaseapp.com",
+        databaseURL: "https://fnb-reservation-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "fnb-reservation",
+        storageBucket: "fnb-reservation.firebasestorage.app",
+        messagingSenderId: "568593177829",
+        appId: "1:568593177829:web:2eec3dc6de48df567b880c"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const menuData = [
+        { id: "m1", name: "Nasi Goreng Special", sizes: { "Medium": 35000, "Large": 50000 } },
+        { id: "m2", name: "Es Teh Manis", sizes: { "Medium": 8000, "Large": 12000 } }
+    ];
+
+    let selectedSeats = [];
+    let selectedMenu = [];
+
+    function initSeats() {
+        const grid = document.getElementById('seat-grid');
+        const date = document.getElementById('res-date').value;
+        grid.innerHTML = 'Loading...';
+        selectedSeats = [];
+        updateSummary();
+
+        db.ref('reservations').orderByChild('tanggal').equalTo(date).on('value', (snapshot) => {
+            const booked = [];
+            snapshot.forEach((child) => {
+                const r = child.val();
+                if(r.status !== 'cancelled') {
+                    booked.push(...r.meja.toString().split(',').map(n => parseInt(n.trim())));
+                }
+            });
+
+            grid.innerHTML = '';
+            for (let i = 1; i <= 25; i++) {
+                const div = document.createElement('div');
+                const isTaken = booked.includes(i);
+                div.className = `seat ${isTaken ? 'booked' : ''}`;
+                div.innerHTML = `${i} <span onclick="openModal(${i}, event)">View</span>`;
+                if (!isTaken) {
+                    div.onclick = (e) => {
+                        if(e.target.tagName === 'SPAN') return;
+                        div.classList.toggle('selected');
+                        const idx = selectedSeats.indexOf(i);
+                        if (idx > -1) selectedSeats.splice(idx, 1);
+                        else selectedSeats.push(i);
+                        updateSummary();
+                    };
+                }
+                grid.appendChild(div);
+            }
+        });
+    }
+
+    function openModal(num, e) {
+        e.stopPropagation();
+        document.getElementById('modal-title').innerText = "Meja " + num;
+        document.getElementById('modal-img').src = `https://picsum.photos/seed/${num}/400/300`;
+        document.getElementById('seatModal').style.display = 'flex';
+    }
+
+    function closeModal() { document.getElementById('seatModal').style.display = 'none'; }
+
+    function renderMenu() {
+        const container = document.getElementById('menu-container');
+        container.innerHTML = '';
+        menuData.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'menu-item';
+            div.innerHTML = `
+                <strong>${item.name}</strong>
+                <div class="size-selector">
+                    ${Object.keys(item.sizes).map(sz => `
+                        <div class="size-btn" onclick="selectSize('${item.id}', '${sz}', ${item.sizes[sz]})" id="btn-${item.id}-${sz}">
+                            ${sz} (Rp ${item.sizes[sz].toLocaleString()})
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function selectSize(id, size, price) {
+        const item = menuData.find(m => m.id === id);
+        const idx = selectedMenu.findIndex(m => m.id === id);
+        if (idx > -1) selectedMenu.splice(idx, 1);
+        document.querySelectorAll(`[id^="btn-${id}"]`).forEach(b => b.classList.remove('active'));
+        selectedMenu.push({ id, name: item.name, size, price });
+        document.getElementById(`btn-${id}-${size}`).classList.add('active');
+        updateSummary();
+    }
+
+    function updateSummary() {
+        document.getElementById('s-date').innerText = document.getElementById('res-date').value;
+        document.getElementById('s-meja').innerText = selectedSeats.join(', ') || '-';
+        document.getElementById('s-name').innerText = document.getElementById('res-name').value || '-';
+        document.getElementById('s-pax').innerText = document.getElementById('res-pax').value + " Orang";
+        document.getElementById('s-menu').innerHTML = selectedMenu.map(m => `• ${m.name} (${m.size})`).join('<br>');
+        const menuTotal = selectedMenu.reduce((sum, m) => sum + m.price, 0);
+        const isLunas = document.getElementById('res-pay').value === 'Lunas';
+        const total = isLunas ? (menuTotal + (selectedSeats.length * 20000)) : 50000;
+        document.getElementById('s-total').innerText = 'Rp ' + total.toLocaleString();
+    }
+
+    function goStep(n) {
+        document.querySelectorAll('.booking-card > div:not(.stepper)').forEach(c => c.classList.add('hidden'));
+        document.getElementById('step' + n).classList.remove('hidden');
+        document.querySelectorAll('.step-pill').forEach((p, idx) => p.classList.toggle('active', idx < n));
+    }
+
+    function submitBooking() {
+        const name = document.getElementById('res-name').value;
+        if(!name || selectedSeats.length === 0) return alert("Mohon isi nama dan pilih meja.");
+        const data = {
+            tanggal: document.getElementById('res-date').value,
+            nama: name,
+            hp: document.getElementById('res-hp').value,
+            pax: document.getElementById('res-pax').value,
+            meja: selectedSeats.sort((a,b)=>a-b).join(', '),
+            menu: selectedMenu.map(m => `${m.name} (${m.size})`).join(', '),
+            pembayaran: document.getElementById('res-pay').value,
+            nominal: parseInt(document.getElementById('s-total').innerText.replace(/\D/g,'')),
+            status: 'pending',
+            timestamp: firebase.database.ServerValue.TIMESTAMP
+        };
+        db.ref('reservations').push(data).then(() => goStep('-final'));
+    }
+
+    document.getElementById('res-date').value = new Date().toISOString().split('T')[0];
+    initSeats();
+    renderMenu();
+</script>
+</body>
+</html>

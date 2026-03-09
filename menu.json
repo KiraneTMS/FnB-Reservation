@@ -1,0 +1,14 @@
+[
+    { 
+        "id": "m1", 
+        "name": "Nasi Goreng Special", 
+        "category": "Makanan",
+        "sizes": { "Medium": 35000, "Large": 50000 } 
+    },
+    { 
+        "id": "m4", 
+        "name": "Es Teh Manis", 
+        "category": "Minuman",
+        "sizes": { "Medium": 8000, "Large": 12000 } 
+    }
+]
